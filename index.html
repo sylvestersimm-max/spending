@@ -104,7 +104,7 @@ dialog input:focus-visible,dialog select:focus-visible,dialog textarea:focus-vis
 .go{background:var(--ink);color:#fff;border-radius:14px;height:48px;padding:0 22px;font-weight:600}
 #list div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .big{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 14px;margin-bottom:10px;background:#f2f2f4;border-radius:14px;text-align:left;position:relative;cursor:pointer}
-.big b{display:block;font-weight:600}.big span{display:block;color:var(--grey);font-size:13.5px}
+dialog .big{color:var(--ink);font-size:16px}.big b{display:block;font-weight:600}.big span{display:block;color:var(--grey);font-size:13.5px}
 .big input{position:absolute;inset:0;opacity:0;height:100%;margin:0;cursor:pointer}
 .big:focus-within{outline:2px solid #0a66ff}
 details{font-size:14.5px;line-height:1.45;margin:2px 0 12px}summary{min-height:44px;display:flex;align-items:center;font-weight:500;cursor:pointer}details p{margin:0 0 10px}
@@ -142,12 +142,20 @@ details{font-size:14.5px;line-height:1.45;margin:2px 0 12px}summary{min-height:4
   <div id="home"></div><div id="toast" role="status" hidden></div>
  </section>
  <dialog id="bring" aria-labelledby="bt"><h2 id="bt">Add payments</h2>
-  <label class="big"><div><b>Read from screenshots or a statement</b><span>Pick one or more pictures or PDF files</span></div><input type="file" id="files" accept="image/*,application/pdf,.pdf" multiple aria-label="Pick screenshots or PDF statements"></label>
+  <label class="big"><div><b>Read from files</b><span>Screenshots, PDF statements or your payment log</span></div><input type="file" id="files" accept="image/*,application/pdf,.pdf,text/plain,.txt" multiple aria-label="Pick screenshots, PDF statements or your payment log"></label>
   <button class="big" type="button" id="typed"><div><b>Type one in</b><span>For cash, or anything missed</span></div></button>
   <details><summary>How to get them from each app</summary>
    <p><b>Touch ’n Go eWallet:</b> open Transaction History, choose the dates, and tap the email button. Save the statement from the email to your phone, then pick it here.</p>
    <p><b>ShopeePay:</b> open your ShopeePay history and take a screenshot. Scroll on and take another until you have it all. It is fine if the pictures overlap.</p>
    <p><b>GrabPay:</b> open your payment history in Grab and take screenshots in the same way.</p></details>
+  <details><summary>Make it automatic (iPhone with iOS 27)</summary>
+   <p>A Shortcut can note down each payment alert as it arrives. You then pick that one file here.</p>
+   <p><b>1.</b> In Shortcuts, make a new shortcut. Tap Edit, then Automation, and choose <b>Notification</b>. Pick Touch ’n Go, ShopeePay (or Shopee) and Grab.</p>
+   <p><b>2.</b> Add the action <b>Text</b>. Put in these four parts of the notification, with an upright bar between them:<br><b>Date | Bundle Identifier | Title | Body</b></p>
+   <p><b>3.</b> Add the action <b>Append to Text File</b>. Name the file <b>spending-log.txt</b> and keep Make New Line on.</p>
+   <p><b>4.</b> Turn the automation on, with Ask Before Running off and Allow Running When Locked on.</p>
+   <p>In Settings, those apps need notifications on and previews shown. An app locked with the iPhone’s own Require Face ID will not be noted down.</p>
+   <p>To catch up: tap <b>Read from files</b>, then Choose Files, then <b>spending-log.txt</b> in the Shortcuts folder. Only what is new since last time is shown.</p></details>
   <p class="note">Your pictures are read on this phone. They are not sent anywhere or kept.</p>
   <div class="acts"><button type="button" data-close>Cancel</button></div></dialog>
  <dialog id="busy" aria-labelledby="yt"><h2 id="yt">Reading</h2><p class="note" id="ym" role="status"></p><div id="bar"><i></i></div><div class="acts"><button type="button" id="halt">Cancel</button></div></dialog>
@@ -177,14 +185,14 @@ const clamp=x=>Math.max(0,Math.min(1,x)),pad=n=>String(n).padStart(2,'0'),iso=d=
 const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const sen=n=>Math.round(n*100),money=n=>(n<0?'-':'')+'RM'+Math.abs(n).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
-let TODAY=today(),month=0,view='latest',filter=null,busy=false,queue=0,ALL=[],LEARN={},draft=null,edited=null,job=0;
+let TODAY=today(),month=0,view='latest',filter=null,busy=false,queue=0,ALL=[],LEARN={},LOG='',draft=null,edited=null,job=0;
 const mod=m=>new Date(TODAY.getFullYear(),TODAY.getMonth()+m,1);
 
 // ---- saved payments ----
 let seq=0;const uid=()=>'p'+Date.now().toString(36)+(seq++).toString(36);
 const clean=a=>(Array.isArray(a)?a:[]).filter(r=>r&&typeof r.name==='string'&&r.amount>0&&isFinite(r.amount)&&/^\d{4}-\d\d-\d\d$/.test(r.date)).map(r=>({id:/^\w+$/.test(r.id)?r.id:uid(),name:r.name.slice(0,60),amount:sen(r.amount)/100,date:r.date,time:/^\d\d:\d\d$/.test(r.time)?r.time:'',wallet:WALLET[r.wallet]?r.wallet:'other',cat:CATS.includes(r.cat)?r.cat:'Other',kind:KINDS.includes(r.kind)?r.kind:'spend'}));
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o){ALL=clean(o.all);LEARN=o.learn&&typeof o.learn==='object'?o.learn:{}}}catch{}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify({all:ALL,learn:LEARN}));navigator.storage?.persist?.();return true}catch{toast('Your phone would not save this. Private browsing blocks saving.');return false}}
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o){ALL=clean(o.all);LEARN=o.learn&&typeof o.learn==='object'?o.learn:{};LOG=typeof o.log==='string'?o.log:''}}catch{}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({all:ALL,learn:LEARN,log:LOG}));navigator.storage?.persist?.();return true}catch{toast('Your phone would not save this. Private browsing blocks saving.');return false}}
 const place=n=>n.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'').slice(0,24);
 const worth=r=>r.kind==='spend'?sen(r.amount):r.kind==='refund'?-sen(r.amount):0;
 const sumOf=a=>a.reduce((t,r)=>t+worth(r),0)/100;
@@ -413,11 +421,16 @@ function askPass(wrong){return new Promise(ok=>{
  const m=$('ym');m.innerHTML=`${wrong?'That password did not work. ':''}This PDF is locked. Type its password.<input id="pw" type="password" autocomplete="off" aria-label="PDF password"><button class="go" id="pwgo" style="margin-top:10px">Open</button>`;
  $('pw').focus();$('pwgo').onclick=()=>{const v=$('pw').value;m.textContent='Reading';ok(v)}})}
 async function take(files){
- if(!files.length)return;const me=++job,batches=[],bad=[];$('bring').close();$('busy').showModal();const bar=$('bar').firstElementChild;
+ if(!files.length)return;const me=++job,batches=[],bad=[];let last='',logs=0;$('bring').close();$('busy').showModal();const bar=$('bar').firstElementChild;
  for(const [n,f] of files.entries()){
   if(me!==job)return;$('yt').textContent=files.length>1?`Reading ${n+1} of ${files.length}`:'Reading';$('ym').textContent='This takes a few seconds a picture. The first time takes longer.';
   const onp=q=>{if(me===job)bar.style.width=((n+q)/files.length*100)+'%'};onp(0);
   try{
+   if(f.type==='text/plain'||/\.txt$/i.test(f.name)){
+    const g=Parse.parseLog(await f.text(),{now:new Date(),since:LOG});if(me!==job)return;
+    if(!g.entries)bad.push(f.name);else{logs++;if(g.last>last)last=g.last;for(const b of g.batches)batches.push({file:f.name,wallet:b.wallet,guessed:b.wallet==='other',log:true,rows:b.rows.map(x=>({...x,id:uid()}))})}
+    continue;
+   }
    const isPDF=f.type==='application/pdf'||/\.pdf$/i.test(f.name),items=await(isPDF?readPDF:readImage)(f,onp),taken=new Date(Math.min(Date.now(),f.lastModified||Date.now())),r=Parse.parse(items,{now:taken,file:f.name,pdf:isPDF});
    if(me!==job)return;
    if(r.rows.length)batches.push({file:f.name,wallet:r.wallet||'other',guessed:!r.wallet,taken:iso(taken),rows:r.rows.map(x=>({...x,id:uid()}))});else bad.push(f.name);
@@ -425,9 +438,10 @@ async function take(files){
  }
  stopReader();$('busy').close();
  // Pictures that name no wallet most likely come from the same app as the rest.
- const known=batches.filter(b=>!b.guessed).map(b=>b.wallet);if(new Set(known).size===1)batches.forEach(b=>{if(b.guessed){b.wallet=known[0];b.guessed=false}});
+ const known=batches.filter(b=>!b.guessed&&!b.log).map(b=>b.wallet);if(new Set(known).size===1)batches.forEach(b=>{if(b.guessed&&!b.log){b.wallet=known[0];b.guessed=false}});
  for(const b of batches)for(const r of b.rows){const l=LEARN[place(r.name)];if(l){if(CATS.includes(l.cat))r.cat=l.cat;if(KINDS.includes(l.kind)&&r.kind!=='refund')r.kind=l.kind}}
- draft={batches,bad};check(true);
+ if(logs&&!batches.length&&!bad.length){toast('Nothing new in your log since last time');return}
+ draft={batches,bad,last};check(true);
 }
 function check(first){
  const {batches,bad}=draft;
@@ -489,10 +503,10 @@ document.addEventListener('click',async e=>{
  else if(s.fix)openEdit(drafts().find(r=>r.id===s.fix),true);
  else if(b.id==='halt'){job++;stopReader();$('busy').close()}
  else if(b.id==='keep'){
-  const a=drafts().filter(r=>r.on&&r.date);ALL.push(...clean(a));const ok=persist();draft=null;$('review').close();filter=null;
+  const a=drafts().filter(r=>r.on&&r.date);ALL.push(...clean(a));if(draft.last>LOG)LOG=draft.last;const ok=persist();draft=null;$('review').close();filter=null;
   const last=a.map(r=>r.date).sort().pop(),d=new Date(last+'T00:00');month=(d.getFullYear()-TODAY.getFullYear())*12+d.getMonth()-TODAY.getMonth();redraw(true);if(ok)toast(`Added ${a.length} payment${a.length>1?'s':''}`)}
  else if(b.id==='del')twice(b,'Tap again to delete',()=>{ALL=ALL.filter(r=>r!==edited.r);$('edit').close();persist();redraw(true)});
- else if(b.id==='wipe')twice(b,'Tap again to delete all payments',()=>{ALL=[];LEARN={};persist();redraw();setup();b.textContent='Delete everything'});
+ else if(b.id==='wipe')twice(b,'Tap again to delete all payments',()=>{ALL=[];LEARN={};LOG='';persist();redraw();setup();b.textContent='Delete everything'});
  else if(b.id==='export'){
   const f=new File([JSON.stringify({app:'spending',all:ALL,learn:LEARN})],`spending-backup-${iso(new Date())}.json`,{type:'application/json'});
   try{if(navigator.canShare?.({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}}catch(x){if(x.name!=='AbortError')$('msg').textContent='The backup could not be saved. Please try again.'}}

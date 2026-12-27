@@ -16,4 +16,13 @@ t('same toll, same time',()=>assert.deepEqual(marks([[m('08:00')]],[m('08:00')])
 t('no time on one side still matches',()=>assert.deepEqual(marks([[m('08:00'),m('18:00')]],[m('')]),[[true,false]]));
 t('wallet picked differently still matches',()=>assert.deepEqual(marks([[m('08:00','tng')],[m('08:00','other')]],[]),[[false],[true]]));
 t('two in one file are both real',()=>assert.deepEqual(marks([[m(''),m('')],[m(''),m(''),m('')]],[]),[[false,false],[true,true,false]]));
+const LOG=`27 Dec 2026 at 2:32 PM | my.com.tngdigital.ewallet | Payment Successful | You have paid RM12.50 to Restoran Ali Maju. Balance: RM88.00
+27 Dec 2026 at 3:00 PM | com.shopee.my | 12.12 Sale | Enjoy RM5.00 off! Pay with ShopeePay
+26/12/2026, 9:15 AM | com.grabtaxi.iphone | GrabPay | Payment of RM14 to Grab Ride was successful
+26/12/2026, 9:20 AM | my.com.tngdigital.ewallet | Money received | You have received RM50.00 from TAN AH KOW.
+Thank you
+25/12/2026, 9:20 AM | my.com.tngdigital.ewallet | Reminder | Verify your account`;
+t('payment log',()=>{const g=Parse.parseLog(LOG,{now}),r=g.batches.flatMap(b=>b.rows.map(x=>[b.wallet,x.name,x.date,x.time,x.amount,x.kind,x.flag]));assert.deepEqual(r,[['tng','Restoran Ali Maju','2026-12-27','14:32',12.5,'spend',''],['tng','TAN AH KOW','2026-12-26','09:20',50,'move',''],['shopee','Sale','2026-12-27','15:00',5,'spend','May be an advert'],['grab','Grab Ride','2026-12-26','09:15',14,'spend','']].map((x,i)=>i===2?[...x.slice(0,1),r[2][1],...x.slice(2)]:x));assert.equal(g.entries,5);assert.equal(g.last,'2026-12-27 15:00')});
+t('log shows only what is new',()=>assert.equal(Parse.parseLog(LOG,{now,since:'2026-12-27 14:32'}).batches.flatMap(b=>b.rows).length,2));
+t('same payment under another name',()=>{const b=[[m('14:33','tng',{name:'ALI MAJU ENT'}),m('19:00','tng',{name:'ALI MAJU ENT'})]];Parse.markRepeats(b,[m('14:32')]);assert.deepEqual(b[0].map(r=>r.repeat),['Maybe already added',''])});
 console.log(n+' passed');

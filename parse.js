@@ -190,9 +190,40 @@ function markRepeats(batches,saved){
   const free=new Set(pool),fresh=[],left=[];
   const match=(r,ok)=>{for(const p of free)if(keyOf(p.r)===keyOf(r)&&ok(p.r)){free.delete(p);r.repeat=p.why;return true}return false};
   for(const r of b){r.repeat='';if(!match(r,q=>q.time===r.time))left.push(r)}
-  for(const r of left)if(!match(r,q=>!q.time||!r.time))fresh.push({r,why:'Same as another picture'});
+  // The same payment can carry another name in a notification than in a statement. If day and
+  // amount agree and the times do not rule it out, leave it unticked and let the owner decide.
+  const mins=t=>+t.slice(0,2)*60+ +t.slice(3),near=(q,r)=>!q.time||!r.time||Math.abs(mins(q.time)-mins(r.time))<=3;
+  const later=[];for(const r of left)if(!match(r,q=>!q.time||!r.time))later.push(r);
+  for(const r of later){
+   let hit=null;for(const p of free)if(p.r.date===r.date&&r.amount&&Math.round(p.r.amount*100)===Math.round(r.amount*100)&&(p.r.kind==='move')===(r.kind==='move')&&near(p.r,r)){hit=p;break}
+   if(hit){free.delete(hit);r.repeat='Maybe already added'}else fresh.push({r,why:'Same as another picture'});
+  }
   pool.push(...fresh);
  }
 }
-root.Parse={parse,findDate,findTime,amounts,categoryOf,markRepeats,walletOf,tidy};
+// A log written by an iPhone Shortcut, one notification per entry: date | app | title | message
+const PAID=/\b(paid|pay(ment|ing)?|spent|deducted|charged|purchase|transfer\w*|sent|receiv\w*|re-?load\w*|top[\s-]?up|refund\w*|dibayar|bayaran|pembayaran|ditolak|pindahan|diterima|tambah nilai)\b/i;
+const ADVERT=/\b(up to|voucher|promo\w*|% ?off|rm ?\d+ off|win|enjoy|claim|deal|sale|hurry|free|jom|tebus|menangi|diskaun|discount)\b/i;
+function parseLog(text,opt={}){
+ const now=opt.now||new Date(),E=[],by={};
+ for(const line of text.replace(/\r/g,'').split('\n')){
+  const p=line.split('|').map(x=>x.trim()),d=p.length>=3&&findDate(p[0],now);
+  if(d)E.push({date:d.date,time:findTime(p[0])?.time||'',app:p[1],title:p[2],body:p.slice(3).join(' ')});
+  else if(E.length&&line.trim())E[E.length-1].body+=' '+line.trim();
+ }
+ let last='';
+ for(const e of E){
+  const stamp=e.date+' '+e.time;if(stamp>last)last=stamp;if(opt.since&&stamp<opt.since)continue;
+  const txt=`${e.title}. ${e.body}`,plain=txt.replace(/\b(balance|baki)\b[^\d]{0,20}(RM)?\s*[\d,]+(\.\d\d)?/gi,' ');
+  let a=amounts(plain).find(x=>x.rm||x.sign);
+  if(!a){const m=plain.match(/\bRM\s?(\d{1,3}(?:,\d{3})+|\d{1,6})(?![\d.,]*\d)/i);if(m)a={v:+m[1].replace(/,/g,''),sign:''}}
+  const paid=PAID.test(plain),ad=ADVERT.test(plain)||!paid;if(!a&&!(paid&&!ADVERT.test(plain)))continue;if(!a&&!/\b(success|berjaya|paid)/i.test(plain))continue;
+  const m=plain.replace(/(RM|MYR)\s?[\d,]+(\.\d\d)?/gi,' ').match(/\b(?:to|at|from|kepada|daripada|di)\s+(?!your\b|you\b)(.+?)(?=\s+(?:is|was|were|on|has|have|via|using|with|successful\w*|telah|berjaya|pada|dengan)\b|\s+at\s+\d|[.,!;:](?:\s|$)|$)/i);
+  const name=tidy(m?m[1]:'')||tidy(e.title),kind=kindOf(txt,'',''),w=walletOf(e.app+' '+e.app+' '+e.app+' '+e.title)||walletOf(e.body)||'other';
+  const r=row(real(name)?name:'',e.date,e.time,a?a.v:0,kind,txt,now);r.flag=!a?'Amount not read':ad?'May be an advert':r.flag;
+  (by[w]??=[]).push(r);
+ }
+ return{entries:E.length,last,batches:Object.entries(by).map(([wallet,rows])=>({wallet,rows}))};
+}
+root.Parse={parse,parseLog,findDate,findTime,amounts,categoryOf,markRepeats,walletOf,tidy};
 })(typeof module!=='undefined'?module.exports:self);
