@@ -150,7 +150,7 @@ details{font-size:14.5px;line-height:1.45;margin:2px 0 12px}summary{min-height:4
    <p><b>GrabPay:</b> open your payment history in Grab and take screenshots in the same way.</p></details>
   <details><summary>Make it automatic (iPhone with iOS 27)</summary>
    <p>A Shortcut can note down each payment alert as it arrives. You then pick that one file here.</p>
-   <p><b>1.</b> In Shortcuts, make a new shortcut. Tap Edit, then Automation, and choose <b>Notification</b>. Pick Touch ’n Go, ShopeePay (or Shopee) and Grab.</p>
+   <p><b>1.</b> In Shortcuts, make a new shortcut. Tap Edit, then Automation, and choose <b>Notification</b>. Pick Touch ’n Go, ShopeePay (or Shopee), Grab and, if you use it, GXBank.</p>
    <p><b>2.</b> Add the action <b>Text</b>. Put in these four parts of the notification, with an upright bar between them:<br><b>Date | Bundle Identifier | Title | Body</b></p>
    <p><b>3.</b> Add the action <b>Append to Text File</b>. Name the file <b>spending-log.txt</b> and keep Make New Line on.</p>
    <p><b>4.</b> Turn the automation on, with Ask Before Running off and Allow Running When Locked on.</p>
@@ -176,8 +176,8 @@ details{font-size:14.5px;line-height:1.45;margin:2px 0 12px}summary{min-height:4
 <script>
 {
 const KEY='spending-v1',FLIP_MS=900,H=306,W=342;
-const WALLET={tng:['Touch ’n Go','T','#0b5cd6'],shopee:['ShopeePay','S','#e8491f'],grab:['GrabPay','G','#0a8f45'],boost:['Boost','B','#d3222f'],setel:['Setel','S','#5a3ec8'],bigpay:['BigPay','B','#0a7f97'],cash:['Cash','C','#5f6368'],other:['Other','O','#343a40']};
-const CATS=['Food','Groceries','Transport','Shopping','Bills','Health','Fun','People','Other'],KINDS=['spend','refund','move'];
+const WALLET={tng:['Touch ’n Go','T','#0b5cd6'],shopee:['ShopeePay','S','#e8491f'],grab:['GrabPay','G','#0a8f45'],gx:['GXBank','G','#6b2fd6'],boost:['Boost','B','#d3222f'],setel:['Setel','S','#5a3ec8'],bigpay:['BigPay','B','#0a7f97'],cash:['Cash','C','#5f6368'],other:['Other','O','#343a40']};
+const CATS=['Food','Groceries','Transport','Shopping','Subscriptions','Bills','Health','Fun','People','Other'],KINDS=['spend','refund','move'];
 const VIEWS={latest:'Latest',cat:'By category',wallet:'By wallet',name:'By place'};
 const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)');
 const M='January February March April May June July August September October November December'.split(' '),D='Sun Mon Tue Wed Thu Fri Sat'.split(' ');

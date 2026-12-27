@@ -25,4 +25,8 @@ Thank you
 t('payment log',()=>{const g=Parse.parseLog(LOG,{now}),r=g.batches.flatMap(b=>b.rows.map(x=>[b.wallet,x.name,x.date,x.time,x.amount,x.kind,x.flag]));assert.deepEqual(r,[['tng','Restoran Ali Maju','2026-12-27','14:32',12.5,'spend',''],['tng','TAN AH KOW','2026-12-26','09:20',50,'move',''],['shopee','Sale','2026-12-27','15:00',5,'spend','May be an advert'],['grab','Grab Ride','2026-12-26','09:15',14,'spend','']].map((x,i)=>i===2?[...x.slice(0,1),r[2][1],...x.slice(2)]:x));assert.equal(g.entries,5);assert.equal(g.last,'2026-12-27 15:00')});
 t('log shows only what is new',()=>assert.equal(Parse.parseLog(LOG,{now,since:'2026-12-27 14:32'}).batches.flatMap(b=>b.rows).length,2));
 t('same payment under another name',()=>{const b=[[m('14:33','tng',{name:'ALI MAJU ENT'}),m('19:00','tng',{name:'ALI MAJU ENT'})]];Parse.markRepeats(b,[m('14:32')]);assert.deepEqual(b[0].map(r=>r.repeat),['Maybe already added',''])});
+t('GXBank',()=>{const g=Parse.parseLog(`27 Dec 2026 at 14:32 | GXBank | Card payment | You spent RM54.90 at NETFLIX.COM with your GX Card
+27 Dec 2026 at 14:33 | GXBank | Card payment | You spent RM30.00 at ACME HOSTING
+27 Dec 2026 at 14:34 | GXBank | Transfer successful | You have transferred RM50.00 to Touch 'n Go eWallet
+27 Dec 2026 at 14:35 | GXBank | Money received | You received RM100.00 from ALI`,{now});assert.deepEqual(g.batches.map(b=>b.wallet),['gx']);assert.deepEqual(g.batches[0].rows.map(r=>[r.amount,r.kind]),[[54.9,'spend'],[30,'spend'],[50,'move'],[100,'move']]);assert.deepEqual(g.batches[0].rows.slice(0,2).map(r=>r.cat),['Subscriptions','Subscriptions'])});
 console.log(n+' passed');

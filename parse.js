@@ -43,10 +43,11 @@ function kindOf(text,sign,name=''){
  return MOVE.test(name)||MOVE.test(text.replace(/\b(cash\s?back|rewards?|points?)\b[^\n]{0,20}/gi,' '))?'move':'spend';
 }
 const CATS=[
+ ['Subscriptions',/\b(netflix|spotify|you ?tube|disney\+?|icloud|apple\.com(\/bill)?|apple (music|tv|one)|google (one|storage|workspace)|chat ?gpt|openai|claude(\.ai)?|anthropic|canva|notion|adobe|microsoft 365|dropbox|github|audible|prime video|amazon prime|viu|iqiyi|astro|patreon|linkedin|subscription|langganan)(?![a-z])/i],
  ['Transport',/\b(toll?|plus\b|rfid|parking|parkir|petron|petronas|shell|bhpetrol|caltex|setel|rapid ?kl|mrt|lrt|ktm|bus\b|taxi|grab ?(car|ride|bike)|ride|airasia ride|indrive|maxim|flexi ?parking|smart tunnel|ldp|duke|lekas|sprint|kesas|akleh|besraya|npe|elite|paydirect|smartparking|jomparkir|sg besi|air ?asia|malaysia airlines|batik)\b/i],
  ['Groceries',/\b(lotus'?s?|tesco|aeon|giant|mydin|jaya grocer|village grocer|99 ?speed\s?mart|econsave|nsk|hero market|ben'?s|mercato|7-?\s?eleven|7-?11|kk (super)?mart|family ?mart|cu\b|mynews|mart|grocer\w*|pasar\w*|supermarket|kedai runcit|speedmart)\b/i],
  ['Food',/\b(grab ?food|shopee ?food|food ?panda|mcd\w*|mcdonald'?s?|kfc|starbucks|zus|coffee|kopi|kopitiam|cafe|kafe|restoran|restaurant|nasi|mee|ayam|mamak|bakery|tealive|chagee|mixue|gong cha|pizza|domino'?s|burger|sushi|secret recipe|oldtown|bistro|kitchen|makan|warung|food|tea|boba|noodle\w*|roti|bbq|steamboat|dim sum|bak kut teh|gigi)\b/i],
- ['Bills',/\b(tnb|tenaga|air selangor|syabas|unifi|tm\b|maxis|celcom\w*|digi|u ?mobile|hotlink|yes 5g|time dotcom|astro|indah water|iwk|bill|bil|postpaid|prepaid|insurance|takaful|ptptn|lhdn|cukai|jpj|summons|netflix|spotify|icloud|google|apple\.com|subscription)\b/i],
+ ['Bills',/\b(tnb|tenaga|air selangor|syabas|unifi|tm\b|maxis|celcom\w*|digi|u ?mobile|hotlink|yes 5g|time dotcom|indah water|iwk|bill|bil|postpaid|prepaid|insurance|takaful|ptptn|lhdn|cukai|jpj|summons|google)\b/i],
  ['Health',/\b(watsons?|guardian|caring|pharmacy|farmasi|klinik|clinic|hospital|dental|pergigian|big pharmacy|alpro|gym|fitness|anytime)\b/i],
  ['Shopping',/\b(shopee|lazada|tiktok shop|zalora|uniqlo|h&m|ikea|mr\.? ?d\.?i\.?y\.?|miniso|decathlon|popular|padini|harvey norman|senheng|daiso|eco[- ]?shop|nitori|muji|sephora|zara|cotton on)\b/i],
  ['Fun',/\b(gsc|tgv|cinema|wayang|steam|playstation|nintendo|karaoke|bowling|ticket\w*|klook|traveloka|agoda|booking\.com|airbnb|hotel)\b/i],
@@ -55,7 +56,7 @@ function categoryOf(text,name){
  for(const src of [name||'',text||''])for(const [c,re] of CATS)if(re.test(src))return c;
  return'Other';
 }
-const WALLETS=[['shopee',/\b(shopee ?pay|spaylater|shopee)\b/i],['grab',/\b(grab ?pay|grab ?food|grab ?car|grabunlimited|ovo|grab)\b/i],['tng',/\b(touch ?['’‘]?n'? ?go|tng|go\+|tngd\w*|paydirect|duitnow qr tngd)\b/i],['boost',/\bboost\b/i],['setel',/\bsetel\b/i],['bigpay',/\bbig ?pay\b/i]];
+const WALLETS=[['gx',/\b(gx ?bank|gxbank\w*|gx ?card)\b/i],['shopee',/\b(shopee ?pay|spaylater|shopee)\b/i],['grab',/\b(grab ?pay|grab ?food|grab ?car|grabunlimited|ovo|grab)\b/i],['tng',/\b(touch ?['’‘]?n'? ?go|tng|go\+|tngd\w*|paydirect|duitnow qr tngd)\b/i],['boost',/\bboost\b/i],['setel',/\bsetel\b/i],['bigpay',/\bbig ?pay\b/i]];
 function walletOf(text){let best=null,n=0;for(const [id,re] of WALLETS){const c=(text.match(new RegExp(re.source,'gi'))||[]).length;if(c>n){n=c;best=id}}return best}
 
 function toLines(items){
@@ -220,7 +221,9 @@ function parseLog(text,opt={}){
   const paid=PAID.test(plain),ad=ADVERT.test(plain)||!paid;if(!a&&!(paid&&!ADVERT.test(plain)))continue;if(!a&&!/\b(success|berjaya|paid)/i.test(plain))continue;
   const m=plain.replace(/(RM|MYR)\s?[\d,]+(\.\d\d)?/gi,' ').match(/\b(?:to|at|from|kepada|daripada|di)\s+(?!your\b|you\b)(.+?)(?=\s+(?:is|was|were|on|has|have|via|using|with|successful\w*|telah|berjaya|pada|dengan)\b|\s+at\s+\d|[.,!;:](?:\s|$)|$)/i);
   const name=tidy(m?m[1]:'')||tidy(e.title),kind=kindOf(txt,'',''),w=walletOf(e.app+' '+e.app+' '+e.app+' '+e.title)||walletOf(e.body)||'other';
-  const r=row(real(name)?name:'',e.date,e.time,a?a.v:0,kind,txt,now);r.flag=!a?'Amount not read':ad?'May be an advert':r.flag;
+  const own=w==='gx'&&kind==='spend'&&/^(touch ?['’‘]?n'? ?go|tng|shopee ?pay|grab ?pay|boost|setel|big ?pay)\b/i.test(name);
+  const r=row(real(name)?name:'',e.date,e.time,a?a.v:0,own?'move':kind,txt,now);
+  if(w==='gx'&&r.kind==='spend'&&r.cat==='Other')r.cat='Subscriptions';r.flag=!a?'Amount not read':ad?'May be an advert':r.flag;
   (by[w]??=[]).push(r);
  }
  return{entries:E.length,last,batches:Object.entries(by).map(([wallet,rows])=>({wallet,rows}))};
