@@ -203,6 +203,11 @@ function markRepeats(batches,saved){
  }
 }
 // A log written by an iPhone Shortcut, one notification per entry: date | app | title | message
+// A bill that is due has not been paid yet, so it is no payment at all.
+const DUE=/\b(?:(?:is|are|falls?|was) (?:over)?due|(?:over)?due (?:on|by|date|in|soon|today|tomorrow)|payment reminder|jatuh tempo)\b|到期|待还|请.{0,6}(?:还款|缴)/i,SETTLED=/\b(?:success\w*|berjaya|has been (?:paid|deducted|received)|(?:we(?:'|’)?ve|have) received|thank you for (?:your )?pay\w*)\b|成功|已(?:付|支付|还|扣)/i;
+// Chinese has no spaces, so \b never matches there and it needs its own rules.
+const ZH={paid:/付款|支付|消费|扣款|汇款|转账|收到|收款|退款|充值|提现|缴费|还款/,move:/充值|提现|收到|收款|返现|奖励/,refund:/退款/,advert:/优惠|券|折扣|打折|免费|抽奖|赢取|领取/,send:/汇款|转账/,
+ name:/(?:汇款|转账|付款|支付)\s*(?:到|至|给)\s*([^。，！,!|]+)|(?:在|向|于)\s*([^。，！,!|]+?)\s*(?:成功)?(?:付款|支付|消费|转账|汇款|扣款)/};
 const PAID=/\b(paid|pay(ment|ing)?|spent|deducted|charged|purchase|transfer\w*|sent|receiv\w*|re-?load\w*|top[\s-]?up|refund\w*|dibayar|bayaran|pembayaran|ditolak|pindahan|diterima|tambah nilai)\b/i;
 const ADVERT=/\b(up to|voucher|promo\w*|% ?off|rm ?\d+ off|win|enjoy|claim|deal|sale|hurry|free|jom|tebus|menangi|diskaun|discount)\b/i;
 function parseLog(text,opt={}){
@@ -225,11 +230,13 @@ function parseLog(text,opt={}){
   const txt=`${e.title}. ${e.body}`,plain=txt.replace(/\b(balance|baki)\b[^\d]{0,20}(RM)?\s*[\d,]+(\.\d\d)?/gi,' ');
   let a=amounts(plain).find(x=>x.rm||x.sign);
   if(!a){const m=plain.match(/\bRM\s?(\d{1,3}(?:,\d{3})+|\d{1,6})(?![\d.,]*\d)/i);if(m)a={v:+m[1].replace(/,/g,''),sign:''}}
-  const paid=PAID.test(plain),ad=ADVERT.test(plain)||!paid;if(!a&&!(paid&&!ADVERT.test(plain)))continue;if(!a&&!/\b(success|berjaya|paid)/i.test(plain))continue;
+  if(DUE.test(plain)&&!SETTLED.test(plain))continue;
+  const paid=PAID.test(plain)||ZH.paid.test(plain),ad=ADVERT.test(plain)||ZH.advert.test(plain)||!paid;if(!a&&!(paid&&!ADVERT.test(plain)))continue;if(!a&&!/\b(success|berjaya|paid)|成功/i.test(plain))continue;
   const m=plain.replace(/(RM|MYR)\s?[\d,]+(\.\d\d)?/gi,' ').match(/\b(?:to|at|from|kepada|daripada|di)\s+(?!your\b|you\b)(.+?)(?=\s+(?:is|was|were|on|has|have|via|using|with|successful\w*|telah|berjaya|pada|dengan)\b|\s+at\s+\d|[.,!;:](?:\s|$)|$)/i);
-  const name=tidy(m?m[1]:'')||tidy(e.title),kind=kindOf(txt,'',''),w=walletOf(e.app+' '+e.app+' '+e.app+' '+e.title)||walletOf(e.body)||'other';
+  const z=plain.replace(/(RM|MYR)\s?[\d,]+(\.\d\d)?/gi,' ').match(ZH.name),name=tidy((z&&(z[1]||z[2]))||(m?m[1]:''))||tidy(e.title),kind=ZH.refund.test(plain)?'refund':ZH.move.test(plain)?'move':kindOf(txt,'',''),w=walletOf(e.app+' '+e.app+' '+e.app+' '+e.title)||walletOf(e.body)||'other';
   const own=w==='gx'&&kind==='spend'&&/^(touch ?['’‘]?n'? ?go|tng|shopee ?pay|grab ?pay|boost|setel|big ?pay)\b/i.test(name);
   const r=row(real(name)?name:'',e.date,e.time,a?a.v:0,own?'move':kind,txt,now);
+  if(r.kind==='spend'&&r.cat==='Other'&&ZH.send.test(plain))r.cat='People';
   if(w==='gx'&&r.kind==='spend'&&r.cat==='Other')r.cat='Subscriptions';r.flag=!a?'Amount not read':ad?'May be an advert':r.flag;
   (by[w]??=[]).push(r);
  }

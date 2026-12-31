@@ -35,4 +35,13 @@ t('Apple Pay',()=>{const g=Parse.parseLog(`31 Dec 2026 at 18:40 | Apple Pay | EV
 31 Dec 2026 at 18:43 | Apple Pay | Kindle Store | US$5.00
 31 Dec 2026 at 18:44 | Apple Pay | Sale House | RM 8.00
 31 Dec 2026 at 18:45 | Apple Pay | Touch 'n Go eWallet | RM50.00`,{now:new Date(2026,11,31,19)});assert.deepEqual(g.batches.map(b=>b.wallet),['apple']);assert.deepEqual(g.batches[0].rows.map(r=>[r.name,r.time,r.amount,r.kind,r.flag]),[['EVERRISE JAYA','18:40',23.9,'spend',''],['Restoran Ali','18:41',1204.5,'spend',''],['Watsons','18:42',0,'spend','Amount not read'],['Kindle Store','18:43',5,'spend','Not in ringgit'],['Sale House','18:44',8,'spend',''],["Touch 'n Go eWallet",'18:45',50,'move','']])});
+t('bills due are not payments',()=>{const g=Parse.parseLog(`29 Dec 2026 at 16:35 | ShopeePay | SPayLater | Just a gentle reminder: Your SPayLater bill of RM536.96 is due on 01-01-2027.
+30 Dec 2026 at 15:41 | ShopeePay | SPayLater | Your SPayLater bill of RM536.96 is due on 01-01-2027. To avoid account suspension, please click here to pay your bill immediately. Ignore this message if payment has been made.
+30 Dec 2026 at 16:00 | ShopeePay | Payment Successful | You have paid RM40.00 to TNB. Next bill is due on 30-01-2027.`,{now:new Date(2026,11,31)});assert.deepEqual(g.batches.flatMap(b=>b.rows.map(r=>[r.amount,r.kind])),[[40,'spend']])});
+t('Chinese messages',()=>{const g=Parse.parseLog(`27 Dec 2026 at 21:37 | TNG eWallet | 汇款成功 | RM 50.00已成功汇款到 TAN AH KOW。
+28 Dec 2026 at 10:00 | TNG eWallet | 付款成功 | 您已成功支付RM12.30给 Restoran Ali。
+28 Dec 2026 at 10:05 | TNG eWallet | 付款成功 | 您在 Watsons 消费了RM8.00
+28 Dec 2026 at 11:00 | TNG eWallet | 充值成功 | 您已成功充值RM100.00。
+28 Dec 2026 at 12:00 | TNG eWallet | 退款成功 | RM5.00 已退款。
+30 Dec 2026 at 10:21 | TNG eWallet | 您的奖励快过期啦！ | Online Shopping的50%优惠券就要消失了，赶紧用起来吧！`,{now:new Date(2026,11,31)});assert.deepEqual(g.batches[0].rows.map(r=>[r.name,r.amount,r.kind,r.cat,r.flag]),[['TAN AH KOW',50,'spend','People',''],['Restoran Ali',12.3,'spend','Food',''],['Watsons',8,'spend','Health',''],['充值成功',100,'move','Other',''],['退款成功',5,'refund',g.batches[0].rows[4]?.cat,'']])});
 console.log(n+' passed');

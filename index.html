@@ -420,7 +420,7 @@ async function readPDF(file,onp){
 function askPass(wrong){return new Promise(ok=>{
  const m=$('ym');m.innerHTML=`${wrong?'That password did not work. ':''}This PDF is locked. Type its password.<input id="pw" type="password" autocomplete="off" aria-label="PDF password"><button class="go" id="pwgo" style="margin-top:10px">Open</button>`;
  $('pw').focus();$('pwgo').onclick=()=>{const v=$('pw').value;m.textContent='Reading';ok(v)}})}
-async function take(files){
+async function take(files,auto){
  if(!files.length)return;const me=++job,batches=[],bad=[];let last='',logs=0;$('bring').close();$('busy').showModal();const bar=$('bar').firstElementChild;
  for(const [n,f] of files.entries()){
   if(me!==job)return;$('yt').textContent=files.length>1?`Reading ${n+1} of ${files.length}`:'Reading';$('ym').textContent='This takes a few seconds a picture. The first time takes longer.';
@@ -441,6 +441,8 @@ async function take(files){
  const known=batches.filter(b=>!b.guessed&&!b.log).map(b=>b.wallet);if(new Set(known).size===1)batches.forEach(b=>{if(b.guessed&&!b.log){b.wallet=known[0];b.guessed=false}});
  for(const b of batches)for(const r of b.rows){const l=LEARN[place(r.name)];if(l){if(CATS.includes(l.cat))r.cat=l.cat;if(KINDS.includes(l.kind)&&r.kind!=='refund')r.kind=l.kind}}
  if(logs&&!batches.length&&!bad.length){toast('Nothing new in your log since last time');return}
+ // Opened from the shortcut: stay out of the way unless something needs a decision. Adverts wait for the next real payment.
+ if(auto&&!bad.length){Parse.markRepeats(batches.map(b=>b.rows),ALL);if(!batches.some(b=>b.rows.some(r=>!r.repeat&&r.flag!=='May be an advert'))){toast('Nothing new since last time');return}}
  draft={batches,bad,last};check(true);
 }
 function check(first){
@@ -524,7 +526,16 @@ addEventListener('pointercancel',()=>{sy=null});
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(e.key==='Escape')show('menu','sort',false);if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
 addEventListener('resize',fit);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&+today()!==+TODAY&&!busy&&!document.querySelector('dialog[open]')){TODAY=today();month=0;filter=null;redraw()}});
-menuDraw();redraw();fit();
+// A shortcut can open this page with the log after "#log=". That part of an address is never sent to a server.
+function handed(){
+ if(!location.hash.startsWith('#log='))return;let t='';try{t=decodeURIComponent(location.hash.slice(5))}catch{}
+ history.replaceState(null,'',location.pathname);
+ if(!t.trim()){toast('The shortcut sent no log. Try Read from files.');return}
+ for(const d of document.querySelectorAll('dialog[open]'))d.close();
+ take([new File([t],'spending-log.txt',{type:'text/plain'})],true);
+}
+addEventListener('hashchange',handed);
+menuDraw();redraw();fit();handed();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
