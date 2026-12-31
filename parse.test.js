@@ -29,4 +29,10 @@ t('GXBank',()=>{const g=Parse.parseLog(`27 Dec 2026 at 14:32 | GXBank | Card pay
 27 Dec 2026 at 14:33 | GXBank | Card payment | You spent RM30.00 at ACME HOSTING
 27 Dec 2026 at 14:34 | GXBank | Transfer successful | You have transferred RM50.00 to Touch 'n Go eWallet
 27 Dec 2026 at 14:35 | GXBank | Money received | You received RM100.00 from ALI`,{now});assert.deepEqual(g.batches.map(b=>b.wallet),['gx']);assert.deepEqual(g.batches[0].rows.map(r=>[r.amount,r.kind]),[[54.9,'spend'],[30,'spend'],[50,'move'],[100,'move']]);assert.deepEqual(g.batches[0].rows.slice(0,2).map(r=>r.cat),['Subscriptions','Subscriptions'])});
+t('Apple Pay',()=>{const g=Parse.parseLog(`31 Dec 2026 at 18:40 | Apple Pay | EVERRISE JAYA | RM23.90
+31 Dec 2026 at 18:41 | Apple Pay | Restoran Ali | MYR 1,204.50
+31 Dec 2026 at 18:42 | Apple Pay | Watsons | 
+31 Dec 2026 at 18:43 | Apple Pay | Kindle Store | US$5.00
+31 Dec 2026 at 18:44 | Apple Pay | Sale House | RM 8.00
+31 Dec 2026 at 18:45 | Apple Pay | Touch 'n Go eWallet | RM50.00`,{now:new Date(2026,11,31,19)});assert.deepEqual(g.batches.map(b=>b.wallet),['apple']);assert.deepEqual(g.batches[0].rows.map(r=>[r.name,r.time,r.amount,r.kind,r.flag]),[['EVERRISE JAYA','18:40',23.9,'spend',''],['Restoran Ali','18:41',1204.5,'spend',''],['Watsons','18:42',0,'spend','Amount not read'],['Kindle Store','18:43',5,'spend','Not in ringgit'],['Sale House','18:44',8,'spend',''],["Touch 'n Go eWallet",'18:45',50,'move','']])});
 console.log(n+' passed');

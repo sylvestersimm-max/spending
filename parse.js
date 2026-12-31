@@ -215,6 +215,13 @@ function parseLog(text,opt={}){
  let last='';
  for(const e of E){
   const stamp=e.date+' '+e.time;if(stamp>last)last=stamp;if(opt.since&&stamp<opt.since)continue;
+  // An Apple Pay tap: the title is the shop and the body is the amount, so nothing needs guessing.
+  if(/^apple pay$/i.test(e.app)){
+   const m=e.body.match(/(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?/),v=m?+(m[1].replace(/,/g,'')+(m[2]||'')):0,cur=e.body.replace(/[\d.,\s\u00a0-]/g,'');
+   const own=/^(touch ?['’‘]?n'? ?go|tng|shopee ?pay|grab ?pay|boost|setel|big ?pay)\b/i.test(e.title);
+   const r=row(tidy(e.title),e.date,e.time,v,own?'move':'spend',e.title,now);
+   r.flag=!v?'Amount not read':cur&&!/^(RM|MYR)$/i.test(cur)?'Not in ringgit':r.flag;(by.apple??=[]).push(r);continue;
+  }
   const txt=`${e.title}. ${e.body}`,plain=txt.replace(/\b(balance|baki)\b[^\d]{0,20}(RM)?\s*[\d,]+(\.\d\d)?/gi,' ');
   let a=amounts(plain).find(x=>x.rm||x.sign);
   if(!a){const m=plain.match(/\bRM\s?(\d{1,3}(?:,\d{3})+|\d{1,6})(?![\d.,]*\d)/i);if(m)a={v:+m[1].replace(/,/g,''),sign:''}}
